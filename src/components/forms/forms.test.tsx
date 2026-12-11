@@ -16,12 +16,14 @@ import { CAREERS, COMPLAINTS, CONTACT } from "./pages";
 
 beforeEach(() => Object.values(actions).forEach((action) => action.mockReset()));
 
-describe("message forms (W7.2)", () => {
-  it("Contact us: urgent things first, then the form, saying nothing is sent yet", () => {
-    render(
+describe("message forms (W7)", () => {
+  it("Contact us: urgent things first, then the form, with the quiet fields", () => {
+    const { container } = render(
       <MessagePage
         kind="contact"
         initial={{ step: "form" }}
+        stamp="1.abc"
+        once="0123456789abcdef0123456789abcdef"
         hero={CONTACT.hero}
         formTitle="Send us a message"
         aside={CONTACT.aside}
@@ -32,7 +34,14 @@ describe("message forms (W7.2)", () => {
       "href",
       "/freeze",
     );
-    expect(screen.getByText(/Messages open when Cyber X launches/)).toBeInTheDocument();
+    expect(screen.queryByText(/open when Cyber X launches/)).not.toBeInTheDocument();
+    const honey = container.querySelector('input[name="website"]') as HTMLInputElement;
+    expect(honey).toHaveAttribute("tabindex", "-1");
+    expect(honey.closest("[aria-hidden]")).toHaveAttribute("aria-hidden", "true");
+    expect(container.querySelector('input[name="served"]')).toHaveValue("1.abc");
+    expect(container.querySelector('input[name="once"]')).toHaveValue(
+      "0123456789abcdef0123456789abcdef",
+    );
     expect(screen.getByLabelText("What’s it about?")).toHaveValue("");
     fireEvent.change(screen.getByLabelText("What’s it about?"), { target: { value: "fees" } });
     expect(screen.getByLabelText("What’s it about?")).toHaveValue("fees");
@@ -66,7 +75,29 @@ describe("message forms (W7.2)", () => {
     );
   });
 
-  it("before launch: nothing was sent", async () => {
+  it("a message turned back: the reason above the button, everything still typed", async () => {
+    actions.sendContact.mockResolvedValue({
+      step: "form",
+      values: { name: "Ada Obi", message: "My payment is waiting. Why?" },
+      notice: "That was quick. Please check what you typed and try again.",
+    });
+    render(
+      <MessagePage
+        kind="contact"
+        initial={{ step: "form" }}
+        hero={null}
+        formTitle="Send us a message"
+      />,
+    );
+    await act(async () =>
+      fireEvent.submit(screen.getByRole("form", { name: "Send us a message" })),
+    );
+    expect(screen.getByRole("status")).toHaveTextContent("That was quick");
+    expect(screen.getByLabelText("Your name")).toHaveValue("Ada Obi");
+    expect(screen.getByLabelText("Your message")).toHaveValue("My payment is waiting. Why?");
+  });
+
+  it("while forms are off: nothing was sent", async () => {
     actions.sendComplaint.mockResolvedValue({ step: "not_live" });
     render(
       <MessagePage

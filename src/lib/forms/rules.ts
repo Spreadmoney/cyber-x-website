@@ -2,11 +2,28 @@ import { readWho } from "@/lib/auth/identity";
 
 /**
  * Rules shared by the website's forms (W7: Report a scam, Contact us,
- * Complaints, Careers). Built ahead of the app on 17 Nov 2026: until the
- * team's control room exists (app M16, M19), FORMS_LIVE is false and nothing
- * is sent; each form says so before and after.
+ * Complaints, Careers). Built ahead of the app on 17 Nov 2026; switched on
+ * 28 Nov 2026 with the app's Admin (M19): each message is stored with a
+ * reference for the team. FORMS_LIVE false turns all four back into
+ * "open soon" pages that send nothing.
  */
-export const FORMS_LIVE = false;
+export const FORMS_LIVE = true;
+
+/** Said above the button when a form couldn't be sent; what was typed stays. */
+export const FORM_NOTICES = {
+  bot: "That was quick. Please check what you typed and try again.",
+  stale: "This page had been open a while. Please try again.",
+  cantReach: "We can’t reach Cyber X right now. Please try again in a moment.",
+  invalid: "Something here is too long for us to take. Please shorten it and try again.",
+  paused: (until: string) =>
+    `You’ve sent a few messages in a short time. Please try again ${until}.`,
+} as const;
+
+/** "12 Dec 2026", the day a complaint should be resolved by. */
+export const formatDay = (day: Date, timeZone: string): string =>
+  new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone })
+    .format(day)
+    .replace(/,/g, "");
 
 export type Errors<K extends string> = Partial<Record<K, string>>;
 

@@ -1,4 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const deliver = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/forms/send", () => ({ deliver }));
 
 import { sendReport } from "./actions";
 import { readReport } from "./rules";
@@ -17,7 +20,9 @@ const good = {
 };
 const today = new Date("2026-11-17T12:00:00Z");
 
-describe("Report a scam (W7.1)", () => {
+beforeEach(() => deliver.mockReset());
+
+describe("Report a scam (W7)", () => {
   it("reads a report", () => {
     expect(readReport(form(good), today)).toEqual({ ok: true, report: good });
   });
@@ -46,10 +51,38 @@ describe("Report a scam (W7.1)", () => {
     });
   });
 
-  it("sends nothing until the control room exists", async () => {
+  it("stores a report that reads well as a scam report, with its reference", async () => {
+    deliver.mockResolvedValue({ outcome: "sent", reference: "SCM-7Q4M-2811" });
+    const sent = form({ ...good, when: "2026-11-01", reply: "ada@example.com" });
+    expect(await sendReport({ step: "form" }, sent)).toEqual({
+      step: "sent",
+      reference: "SCM-7Q4M-2811",
+    });
+    expect(deliver).toHaveBeenCalledWith(sent, {
+      kind: "scam_report",
+      name: "",
+      reply: "ada@example.com",
+      who: "@kemi.fabrics",
+      body: "A receipt for a payment that never arrived.",
+      details: { what: "fake_link", when: "2026-11-01" },
+    });
+  });
+
+  it("puts a turned-back report back in the form, with everything typed", async () => {
+    deliver.mockResolvedValue({ outcome: "notice", notice: "That was quick." });
+    expect(await sendReport({ step: "form" }, form({ ...good, when: "2026-11-01" }))).toEqual({
+      step: "form",
+      values: { ...good, when: "2026-11-01" },
+      notice: "That was quick.",
+    });
+    deliver.mockResolvedValue({ outcome: "not_live" });
     expect(await sendReport({ step: "form" }, form({ ...good, when: "2026-11-01" }))).toEqual({
       step: "not_live",
     });
+  });
+
+  it("sends nothing that doesn't read well", async () => {
     expect(await sendReport({ step: "form" }, form({}))).toMatchObject({ step: "form" });
+    expect(deliver).not.toHaveBeenCalled();
   });
 });

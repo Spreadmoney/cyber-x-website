@@ -1,14 +1,6 @@
-import {
-  FORMS_LIVE,
-  fits,
-  isPastDate,
-  isReplyAddress,
-  summary,
-  text,
-  type Errors,
-} from "@/lib/forms/rules";
+import { fits, isPastDate, isReplyAddress, summary, text, type Errors } from "@/lib/forms/rules";
 
-/** Report a scam (W7.1; Figma Report a scam, Needs fixing, Sent). */
+/** Report a scam (W7; Figma Report a scam, Needs fixing, Sent). */
 export const SCAM_KINDS = [
   ["fake_link", "A fake payment link or receipt"],
   ["impostor", "Someone pretending to be Cyber X"],
@@ -37,8 +29,15 @@ export interface Report {
 }
 
 export type ReportState =
-  | { step: "form"; errors?: Errors<Field>; summary?: string; values?: Partial<Report> }
-  /** Until the control room exists (FORMS_LIVE): nothing is sent. */
+  | {
+      step: "form";
+      errors?: Errors<Field>;
+      summary?: string;
+      values?: Partial<Report>;
+      /** Why a report that read well wasn't taken (bot check, limit, outage). */
+      notice?: string;
+    }
+  /** While FORMS_LIVE is off: nothing is sent. */
   | { step: "not_live" }
   | { step: "sent"; reference: string };
 
@@ -77,11 +76,8 @@ export function readReport(
   return { ok: true, report };
 }
 
-/** Sent nowhere yet: W7.1 stores reports for the control room (app M16, M19). */
-export const REPORTS_LIVE = FORMS_LIVE;
-
 /** The Figma examples, shown only where PAGE_PREVIEWS=on. */
 export const REPORT_PREVIEWS = {
-  sent: { step: "sent", reference: "SCM-4F2A" },
+  sent: { step: "sent", reference: "SCM-4F2A-1611" },
   not_live: { step: "not_live" },
 } as const satisfies Record<string, ReportState>;

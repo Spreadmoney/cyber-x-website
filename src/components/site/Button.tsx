@@ -10,7 +10,7 @@ export type ButtonVariant =
 export type ButtonSize = "L" | "S";
 
 const BASE =
-  "inline-flex items-center justify-center whitespace-nowrap rounded-full font-medium leading-[1.2] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2";
+  "inline-flex items-center justify-center whitespace-nowrap rounded-full font-medium leading-[1.2] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-45";
 
 const VARIANTS: Record<ButtonVariant, string> = {
   primary: "bg-accent text-white hover:bg-[#0952e6] focus-visible:outline-accent",

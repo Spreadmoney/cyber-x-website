@@ -4,6 +4,7 @@ import { useId, useState, type ComponentProps, type ReactNode } from "react";
 
 import { FIELD } from "@/components/auth/Fields";
 import { Note } from "@/components/kit/Kit";
+import { HONEYPOT_FIELD, ONCE_FIELD, STAMP_FIELD } from "@/lib/forms/fields";
 
 /**
  * Parts for the website's forms (W7; Figma Report a scam, Contact us,
@@ -185,7 +186,49 @@ export function FixSummary({ text }: { text?: string }) {
   );
 }
 
-/** Said before anyone types: until the control room exists, nothing is sent. */
+/** Said while FORMS_LIVE is off: nothing is sent. */
 export function NotSentYet({ children }: { children: ReactNode }) {
   return <Note tone="blue">{children}</Note>;
+}
+
+/**
+ * Why a form that read well wasn't taken (the bot check, the per-visitor
+ * limit, an outage): said above the button, with everything still typed.
+ */
+export function FormNotice({ text }: { text?: string }) {
+  if (!text) return null;
+  return (
+    <Note tone="amber">
+      <span role="status">{text}</span>
+    </Note>
+  );
+}
+
+/**
+ * The quiet bot check (lib/forms/bot.ts): a field people never see, kept
+ * from sight, from screen readers and from the Tab order; when the form was
+ * served; and a token so the same form sent twice is one message.
+ */
+export function QuietFields({ stamp, once }: { stamp: string; once: string }) {
+  const id = useId();
+  return (
+    <>
+      <div
+        aria-hidden="true"
+        className="absolute top-auto -left-[9999px] h-px w-px overflow-hidden"
+      >
+        <label htmlFor={`${id}-website`}>Leave this empty</label>
+        <input
+          id={`${id}-website`}
+          name={HONEYPOT_FIELD}
+          type="text"
+          tabIndex={-1}
+          autoComplete="off"
+          defaultValue=""
+        />
+      </div>
+      <input type="hidden" name={STAMP_FIELD} value={stamp} />
+      <input type="hidden" name={ONCE_FIELD} value={once} />
+    </>
+  );
 }

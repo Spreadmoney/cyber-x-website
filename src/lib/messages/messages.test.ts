@@ -1,4 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const deliver = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/forms/send", () => ({ deliver }));
 
 import { sendComplaint, sendContact, sendIntroduction } from "./actions";
 import { MESSAGE_PREVIEWS, messagePreview, readMessage } from "./rules";
@@ -30,7 +33,9 @@ const intro = {
   link: "https://github.com/ada",
 };
 
-describe("Contact us, Complaints and Careers (W7.2)", () => {
+beforeEach(() => deliver.mockReset());
+
+describe("Contact us, Complaints and Careers (W7)", () => {
   it("read a message that reads well", () => {
     expect(readMessage("contact", form(contact))).toEqual({ ok: true, values: contact });
     expect(readMessage("complaint", form(complaint))).toMatchObject({ ok: true });
@@ -77,11 +82,67 @@ describe("Contact us, Complaints and Careers (W7.2)", () => {
     });
   });
 
-  it("send nothing until the control room exists", async () => {
+  it("store each as its own kind, with what the form adds in details", async () => {
+    deliver.mockResolvedValue({ outcome: "sent", reference: "CT-7Q4M-2811" });
+    expect(await sendContact({ step: "form" }, form(contact))).toEqual({
+      step: "sent",
+      reference: "CT-7Q4M-2811",
+    });
+    expect(deliver).toHaveBeenLastCalledWith(expect.any(FormData), {
+      kind: "contact",
+      name: "Ada Obi",
+      reply: "ada@example.com",
+      who: "",
+      body: "My payment is waiting. Why?",
+      details: { topic: "payment" },
+    });
+
+    deliver.mockResolvedValue({
+      outcome: "sent",
+      reference: "CMP-5H2K-2811",
+      resolveBy: "12 Dec 2026",
+    });
+    expect(await sendComplaint({ step: "form" }, form(complaint))).toEqual({
+      step: "sent",
+      reference: "CMP-5H2K-2811",
+      resolveBy: "12 Dec 2026",
+    });
+    expect(deliver).toHaveBeenLastCalledWith(expect.any(FormData), {
+      kind: "complaint",
+      name: "Ada Obi",
+      reply: "0801 234 5678",
+      who: "@ada.obi",
+      body: "I was charged twice for one transfer.",
+      details: { reference: "DX-7741-0912" },
+    });
+
+    deliver.mockResolvedValue({ outcome: "sent", reference: "CR-3J8P-2811" });
+    expect(await sendIntroduction({ step: "form" }, form({ ...intro, link: "" }))).toEqual({
+      step: "sent",
+      reference: "CR-3J8P-2811",
+    });
+    expect(deliver).toHaveBeenLastCalledWith(expect.any(FormData), {
+      kind: "careers",
+      name: "Ada Obi",
+      reply: "ada@example.com",
+      who: "",
+      body: "Risk and fraud models for payments.",
+      details: {},
+    });
+  });
+
+  it("put a turned-back message back in the form, and send nothing that doesn't read well", async () => {
+    deliver.mockResolvedValue({ outcome: "notice", notice: "This page had been open a while." });
+    expect(await sendContact({ step: "form" }, form(contact))).toEqual({
+      step: "form",
+      values: contact,
+      notice: "This page had been open a while.",
+    });
+    deliver.mockResolvedValue({ outcome: "not_live" });
     expect(await sendContact({ step: "form" }, form(contact))).toEqual({ step: "not_live" });
-    expect(await sendComplaint({ step: "form" }, form(complaint))).toEqual({ step: "not_live" });
-    expect(await sendIntroduction({ step: "form" }, form(intro))).toEqual({ step: "not_live" });
+    deliver.mockClear();
     expect(await sendContact({ step: "form" }, form({}))).toMatchObject({ step: "form" });
+    expect(deliver).not.toHaveBeenCalled();
   });
 
   it("show the Figma examples only where previews are on", () => {

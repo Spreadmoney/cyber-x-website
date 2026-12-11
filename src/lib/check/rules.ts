@@ -2,16 +2,13 @@ import { getCountryPack } from "@/config/countries";
 import { formatMoney, parseMoney, type MinorUnits } from "@/lib/money";
 
 /**
- * Check a payment (W4, built ahead on 17 Nov 2026 at Ayora's request: "build
- * the pages and then the features ... when the corresponding feature on the
- * app is done").
- *
- * CHECKS_LIVE stays false until the app can send payments (M6) and keep
- * their history (M14). Until then nothing is looked up: every check says
- * checks start soon, never that a receipt is fake, since no Cyber X payment
- * exists yet to match it against.
+ * Check a payment (W4). Built ahead on 17 Nov 2026, switched on 28 Nov once
+ * the app could send payments (M6) and keep their history (M14): a check
+ * now asks the app's database, through the website's own login, and answers
+ * Real or Not found. Only a finished payment whose reference AND amount
+ * match is real; the real amount is never told.
  */
-export const CHECKS_LIVE = false;
+export const CHECKS_LIVE = true;
 
 /** What a receipt shows: letters, digits and dashes, like DX-7741-0912. */
 const REFERENCE = /^[A-Z0-9](?:[A-Z0-9-]{4,22})[A-Z0-9]$/;
@@ -34,7 +31,12 @@ export type CheckErrors = Partial<Record<keyof CheckInput, string>>;
 /** The reference as receipts print it: capitals, no spaces. */
 export function normaliseReference(input: unknown): string {
   if (typeof input !== "string") return "";
-  return input.trim().toUpperCase().replace(/\s+/g, "").slice(0, 40);
+  const text = input.trim().toUpperCase().replace(/\s+/g, "").slice(0, 40);
+  // A Cyber X reference typed without its dashes or with spaces: DX77410912
+  // and "DX 7741 0912" are DX-7741-0912 (the form receipts print).
+  const bare = text.replace(/-/g, "");
+  const cyberx = /^DX([0-9A-Z]{4})([0-9]{4})$/.exec(bare);
+  return cyberx ? `DX-${cyberx[1]}-${cyberx[2]}` : text;
 }
 
 /** Reads the two fields, or says what to fix in each. */
@@ -62,10 +64,12 @@ export function amountText(amount: MinorUnits): string {
 
 /** What the Check a payment page shows (Figma Check a payment, Real, Not found). */
 export type CheckState =
-  | { step: "form"; errors?: CheckErrors; reference?: string; amount?: string }
-  /** Until CHECKS_LIVE: nothing to check against yet. */
+  | { step: "form"; errors?: CheckErrors; reference?: string; amount?: string; notice?: string }
+  /** Kept for the preview of the state shown before payments were live. */
   | { step: "not_live"; reference: string; amount: string }
   | { step: "not_found"; reference: string; amount: string }
+  /** Too many checks from this visitor (W4.3): checks pause for a while. */
+  | { step: "paused"; reference: string; amount: string; until: string }
   | {
       step: "real";
       reference: string;
@@ -76,12 +80,21 @@ export type CheckState =
       paidAt: string;
     };
 
+export const CHECK_NOTICES = {
+  bot: "That was quick. Please check the two fields and try again.",
+  stale: "This page had been open a while. Please try again.",
+  cantReach: "We can’t reach Cyber X right now. Please try again in a moment.",
+} as const;
+
+/** "Someone on Cyber X" when an account has no name to show. */
+export const shownName = (name: string | null): string => name ?? "Someone on Cyber X";
+
 /**
  * The Figma examples, for reviewing the states before the app can send
  * payments. Shown only where PAGE_PREVIEWS=on (never on the live site): a
  * "real" result anyone could open would be a gift to fake-receipt scams.
  */
-export const PREVIEWS: Record<"real" | "not_found" | "not_live", CheckState> = {
+export const PREVIEWS: Record<"real" | "not_found" | "not_live" | "paused", CheckState> = {
   real: {
     step: "real",
     reference: "DX-7741-0912",
@@ -92,6 +105,7 @@ export const PREVIEWS: Record<"real" | "not_found" | "not_live", CheckState> = {
   },
   not_found: { step: "not_found", reference: "DX-7741-0921", amount: "₦25,000.00" },
   not_live: { step: "not_live", reference: "DX-7741-0912", amount: "₦25,000.00" },
+  paused: { step: "paused", reference: "DX-7741-0912", amount: "₦25,000.00", until: "at 14:52" },
 };
 
 export function previewOf(asked: unknown, previews: string | undefined): CheckState | null {

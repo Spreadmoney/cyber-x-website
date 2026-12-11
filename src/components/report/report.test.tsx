@@ -11,11 +11,22 @@ import { ReportFlow } from "./ReportFlow";
 
 beforeEach(() => actions.sendReport.mockReset());
 
-describe("Report a scam (W7.1)", () => {
-  it("says up front that nothing is sent yet, and to freeze first", () => {
-    render(<ReportFlow initial={{ step: "form" }} />);
+describe("Report a scam (W7)", () => {
+  it("asks what happened, says to freeze first, and carries the quiet fields", () => {
+    const { container } = render(
+      <ReportFlow
+        initial={{ step: "form" }}
+        stamp="1.abc"
+        once="0123456789abcdef0123456789abcdef"
+      />,
+    );
     expect(screen.getByRole("heading", { level: 1, name: "Report a scam." })).toBeInTheDocument();
-    expect(screen.getByText(/nothing sent here reaches our team/)).toBeInTheDocument();
+    expect(screen.queryByText(/nothing sent here reaches our team/)).not.toBeInTheDocument();
+    expect(container.querySelector('input[name="website"]')).toHaveAttribute("tabindex", "-1");
+    expect(container.querySelector('input[name="served"]')).toHaveValue("1.abc");
+    expect(container.querySelector('input[name="once"]')).toHaveValue(
+      "0123456789abcdef0123456789abcdef",
+    );
     expect(screen.getByRole("link", { name: "Freeze my account" })).toHaveAttribute(
       "href",
       "/freeze",
@@ -61,7 +72,21 @@ describe("Report a scam (W7.1)", () => {
     expect(screen.getByText(/Add an image/)).toBeInTheDocument();
   });
 
-  it("before launch: reports open soon", () => {
+  it("a report turned back: the reason above the button, everything still typed", async () => {
+    actions.sendReport.mockResolvedValue({
+      step: "form",
+      values: { kind: "impostor", message: "They said they were Cyber X support." },
+      notice: "We can’t reach Cyber X right now. Please try again in a moment.",
+    });
+    render(<ReportFlow initial={{ step: "form" }} />);
+    await act(async () => fireEvent.submit(screen.getByRole("form", { name: "Report a scam" })));
+    expect(screen.getByRole("status")).toHaveTextContent("can’t reach Cyber X");
+    expect(screen.getByLabelText("Tell us what happened")).toHaveValue(
+      "They said they were Cyber X support.",
+    );
+  });
+
+  it("while forms are off: reports open soon", () => {
     render(<ReportFlow initial={REPORT_PREVIEWS.not_live} />);
     expect(
       screen.getByRole("heading", { level: 1, name: "Reports open soon." }),
@@ -72,7 +97,7 @@ describe("Report a scam (W7.1)", () => {
   it("sent: a reference to keep", () => {
     render(<ReportFlow initial={REPORT_PREVIEWS.sent} />);
     expect(screen.getByRole("heading", { level: 1, name: "Report sent." })).toBeInTheDocument();
-    expect(screen.getByText("SCM-4F2A")).toBeInTheDocument();
+    expect(screen.getByText("SCM-4F2A-1611")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Back to Security/ })).toHaveAttribute(
       "href",
       "/security",

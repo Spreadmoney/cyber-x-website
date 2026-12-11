@@ -2,10 +2,10 @@ import { readWho } from "@/lib/auth/identity";
 import { fits, isEmail, isReplyAddress, summary, text, type Errors } from "@/lib/forms/rules";
 
 /**
- * Contact us, Complaints and Careers (W7.2; Figma Contact us, Message sent,
+ * Contact us, Complaints and Careers (W7; Figma Contact us, Message sent,
  * Complaints, Complaint received, Careers). Built ahead of the app on
- * 17 Nov 2026: until the control room exists (app M16, M19), nothing is
- * sent (FORMS_LIVE in lib/forms/rules) and each form says so.
+ * 17 Nov 2026; live since 28 Nov 2026 with the app's Admin (M19). While
+ * FORMS_LIVE (lib/forms/rules) is off, nothing is sent and each form says so.
  */
 export type Kind = "contact" | "complaint" | "careers";
 
@@ -115,8 +115,10 @@ export type MessageState =
       errors?: Errors<Field>;
       summary?: string;
       values?: Partial<Record<Field, string>>;
+      /** Why a message that read well wasn't taken (bot check, limit, outage). */
+      notice?: string;
     }
-  /** Until the control room exists (FORMS_LIVE): nothing is sent. */
+  /** While FORMS_LIVE is off: nothing is sent. */
   | { step: "not_live" }
   | { step: "sent"; reference: string; resolveBy?: string };
 

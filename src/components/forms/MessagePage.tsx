@@ -7,9 +7,10 @@ import { Columns, DataRow, Note, PageHero, Section, TYPE } from "@/components/ki
 import { ArrowLink, Button } from "@/components/site/Button";
 import { Icon } from "@/components/site/Icon";
 import { sendComplaint, sendContact, sendIntroduction } from "@/lib/messages/actions";
+import { FORMS_LIVE } from "@/lib/forms/rules";
 import { TOPICS, type Kind, type MessageState } from "@/lib/messages/rules";
 
-import { FixSummary, NotSentYet, TextArea, TextField } from "./FormParts";
+import { FixSummary, FormNotice, NotSentYet, QuietFields, TextArea, TextField } from "./FormParts";
 
 const ACTIONS = { contact: sendContact, complaint: sendComplaint, careers: sendIntroduction };
 
@@ -61,13 +62,16 @@ function Mark({ tone }: { tone: "ok" | "info" }) {
 }
 
 /**
- * A page with a message form (W7.2): Contact us, Complaints, Careers. The
+ * A page with a message form (W7): Contact us, Complaints, Careers. The
  * page's own parts come from the server; the form and its answers live here.
- * Until the control room exists, the form says nothing is sent yet.
+ * The form carries the quiet bot check (stamp, once). While FORMS_LIVE is
+ * off the form says nothing is sent yet.
  */
 export function MessagePage({
   kind,
   initial,
+  stamp = "",
+  once = "",
   hero,
   formTitle,
   formTag,
@@ -77,6 +81,8 @@ export function MessagePage({
 }: {
   kind: Kind;
   initial: MessageState;
+  stamp?: string;
+  once?: string;
   hero: ReactNode;
   formTitle: string;
   formTag?: string;
@@ -87,6 +93,7 @@ export function MessagePage({
   const [state, action, pending] = useActionState(ACTIONS[kind], initial);
   const values = state.step === "form" ? (state.values ?? {}) : {};
   const errors = state.step === "form" ? (state.errors ?? {}) : {};
+  const notice = state.step === "form" ? state.notice : undefined;
   const [topic, setTopic] = useState(values.topic ?? "");
   const copy = RESULT[kind];
 
@@ -132,10 +139,12 @@ export function MessagePage({
       className="flex w-full flex-col gap-4 rounded-[24px] border border-[#e3e7ef] bg-white p-5 shadow-[0_8px_12px_rgba(10,23,77,0.06)] lg:p-8"
     >
       {kind === "careers" ? <h3 className={TYPE.h4}>Introduce yourself</h3> : null}
-      <NotSentYet>
-        {kind === "careers" ? "Introductions" : kind === "complaint" ? "Complaints" : "Messages"}{" "}
-        open when Cyber X launches. Until then, nothing sent here reaches our team.
-      </NotSentYet>
+      {FORMS_LIVE ? null : (
+        <NotSentYet>
+          {kind === "careers" ? "Introductions" : kind === "complaint" ? "Complaints" : "Messages"}{" "}
+          open when Cyber X launches. Until then, nothing sent here reaches our team.
+        </NotSentYet>
+      )}
       <FixSummary text={state.summary} />
       <TextField
         label="Your name"
@@ -250,6 +259,8 @@ export function MessagePage({
           Never include your PIN, password or codes. We’ll never ask for them.
         </Note>
       ) : null}
+      <QuietFields stamp={stamp} once={once} />
+      <FormNotice text={notice} />
       <Button type="submit" variant="primary" disabled={pending} aria-busy={pending}>
         {SEND[kind]}
       </Button>

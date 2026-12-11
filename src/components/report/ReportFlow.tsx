@@ -4,9 +4,11 @@ import { useActionState, useState } from "react";
 
 import {
   FixSummary,
+  FormNotice,
   ImagePicker,
   NotSentYet,
   OptionCards,
+  QuietFields,
   TextArea,
   TextField,
 } from "@/components/forms/FormParts";
@@ -15,6 +17,7 @@ import { ArrowLink, Button, ButtonLink } from "@/components/site/Button";
 import { Icon } from "@/components/site/Icon";
 import { SiteLink } from "@/components/site/SiteLink";
 import { sendReport } from "@/lib/report/actions";
+import { FORMS_LIVE } from "@/lib/forms/rules";
 import { SCAM_KINDS, type ReportState } from "@/lib/report/rules";
 import { href } from "@/lib/site/routes";
 
@@ -50,14 +53,24 @@ function Done({ tone }: { tone: "ok" | "info" }) {
 const BACK = <ArrowLink href={href("security")}>Back to Security</ArrowLink>;
 
 /**
- * Report a scam (W7.1; Figma Report a scam, Needs fixing, Sent). Built ahead
- * of the app: until the control room exists, the form says nothing is sent
- * yet, and a report that reads well answers "Reports open soon".
+ * Report a scam (W7; Figma Report a scam, Needs fixing, Sent). A report that
+ * reads well is stored for the team with a reference; the form carries the
+ * quiet bot check (stamp, once). While FORMS_LIVE is off the form says
+ * nothing is sent, and a report answers "Reports open soon".
  */
-export function ReportFlow({ initial }: { initial: ReportState }) {
+export function ReportFlow({
+  initial,
+  stamp = "",
+  once = "",
+}: {
+  initial: ReportState;
+  stamp?: string;
+  once?: string;
+}) {
   const [state, action, pending] = useActionState(sendReport, initial);
   const values = state.step === "form" ? (state.values ?? {}) : {};
   const errors = state.step === "form" ? (state.errors ?? {}) : {};
+  const notice = state.step === "form" ? state.notice : undefined;
   const [kind, setKind] = useState<string>(values.kind ?? "");
 
   if (state.step === "sent") {
@@ -66,7 +79,7 @@ export function ReportFlow({ initial }: { initial: ReportState }) {
         tone="paper"
         crumb={<Done tone="ok" />}
         title="Report sent."
-        sub="Thank you. If you gave us a way to reply, we’ll contact you only if we need more."
+        sub="Thank you. Our team reads every report. If you gave us a way to reply, we’ll contact you only if we need more."
         card={
           <div className="flex flex-col gap-4">
             <DataRow label="Your reference" value={state.reference} mono />
@@ -117,9 +130,11 @@ export function ReportFlow({ initial }: { initial: ReportState }) {
       after={<FreezeFirst />}
       card={
         <form action={action} noValidate className="flex flex-col gap-4" aria-label="Report a scam">
-          <NotSentYet>
-            Reports open when Cyber X launches. Until then, nothing sent here reaches our team.
-          </NotSentYet>
+          {FORMS_LIVE ? null : (
+            <NotSentYet>
+              Reports open when Cyber X launches. Until then, nothing sent here reaches our team.
+            </NotSentYet>
+          )}
           <FixSummary text={state.summary} />
           <OptionCards
             legend="What happened?"
@@ -166,6 +181,8 @@ export function ReportFlow({ initial }: { initial: ReportState }) {
             maxLength={120}
             error={errors.reply}
           />
+          <QuietFields stamp={stamp} once={once} />
+          <FormNotice text={notice} />
           <Button type="submit" variant="primary" disabled={pending} aria-busy={pending}>
             Send report
           </Button>

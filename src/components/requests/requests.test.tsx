@@ -19,7 +19,7 @@ describe("a payment request link (W5)", () => {
     expect(screen.getByText("@ayora")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open in the Cyber X app" })).toHaveAttribute(
       "href",
-      `${APP}/r/k7Q2mX9pLw`,
+      `${APP}/c/CX-7K2B-1509`,
     );
     expect(screen.getByRole("link", { name: /Get the app/ })).toHaveAttribute(
       "href",
@@ -53,5 +53,30 @@ describe("a payment request link (W5)", () => {
       "href",
       "/blog/five-scams",
     );
+  });
+
+  it("a code shared with anyone has no Sent to, and says who is asking", () => {
+    render(
+      <RequestPage
+        view={{
+          state: "open",
+          code: "CX-7K2B-1509",
+          from: { name: "Chidi Eze", alias: "chidi.eze" },
+        }}
+        appUrl={APP}
+      />,
+    );
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Chidi is asking for a payment." }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Sent to")).not.toBeInTheDocument();
+  });
+
+  it("when Cyber X can't be reached, it says so and never calls the link fake", () => {
+    render(<RequestPage view={{ state: "not_real" }} appUrl={APP} cantReach />);
+    expect(
+      screen.getByRole("heading", { level: 1, name: "We can’t reach Cyber X right now." }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/isn’t a real/)).not.toBeInTheDocument();
   });
 });

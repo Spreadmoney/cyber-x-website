@@ -1,21 +1,38 @@
 /**
- * Payment request links (W5, built ahead on 17 Nov 2026). A request made in
- * the app (M7) is shared as WEBSITE_URL/r/<code>. The page shows who is
- * asking and the request's state, never the amount or what it's for: links
- * get forwarded.
+ * Payment request links (W5). Built ahead on 17 Nov 2026; switched on 28 Nov
+ * 2026 with the app's M7.
  *
- * REQUESTS_LIVE stays false until the app can make requests (M7). Until
- * then no link is real, so every code shows "This isn't a real Cyber X
- * link", which is the truth.
+ * What the app shares is a payment code (RCV 2): "Pay me" with a QR and a
+ * link, /c/CX-7K2B-1509. Opened by someone without the app, the website
+ * shows who is asking and whether the code is still open, never the amount
+ * or what it's for: links get forwarded. The app shows the rest once it
+ * knows who is signed in.
+ *
+ * The website answers at /r/<code> (the design's address) and at /c/<code>
+ * (the address the app prints), with or without the dashes.
  */
-export const REQUESTS_LIVE = false;
+export const REQUESTS_LIVE = true;
 
-/** A link's code: 8 to 16 letters and digits. Anything else isn't a link of ours. */
-const CODE = /^[A-Za-z0-9]{8,16}$/;
+/** A code as receipts and QR codes print it: CX-7K2B-1509. */
+const CODE = /^CX-[0-9A-Z]{4}-[0-9]{4}$/;
 
-export function isRequestCode(code: unknown): code is string {
-  return typeof code === "string" && CODE.test(code);
+/**
+ * The code as the database stores it, or null when what was opened can't
+ * be a code of ours (then it isn't a real link, and nothing is looked up).
+ */
+export function normaliseCode(input: unknown): string | null {
+  if (typeof input !== "string" || input.length > 40) return null;
+  const bare = input
+    .trim()
+    .toUpperCase()
+    .replace(/[\s-]+/g, "");
+  const parts = /^CX([0-9A-Z]{4})([0-9]{4})$/.exec(bare);
+  if (!parts) return null;
+  const code = `CX-${parts[1]}-${parts[2]}`;
+  return CODE.test(code) ? code : null;
 }
+
+export const isRequestCode = (code: unknown): code is string => normaliseCode(code) !== null;
 
 export interface Requester {
   name: string;
@@ -27,7 +44,8 @@ export type RequestView =
       state: "open" | "paid" | "expired" | "cancelled";
       code: string;
       from: Requester;
-      sentTo: string;
+      /** Who a request was addressed to, when it was (a code is for anyone). */
+      sentTo?: string;
     }
   | { state: "not_real" };
 
@@ -42,23 +60,25 @@ export function initials(name: string): string {
   return (first + last).toUpperCase();
 }
 
+/** "Someone on Cyber X" where an account has no name on it. */
+export const shownName = (name: string | null): string => name ?? "Someone on Cyber X";
+
 /**
- * Where "Open in the Cyber X app" goes. The app's request screen (M7) must
- * answer at APP_URL/r/<code>, so one code works on both.
+ * Where "Open in the Cyber X app" goes: the app's own code link, which opens
+ * the code's card once the person is signed in (M7, /c/{reference}).
  */
 export const appRequestUrl = (appUrl: string, code: string): string =>
-  `${appUrl}/r/${encodeURIComponent(code)}`;
+  `${appUrl}/c/${encodeURIComponent(code)}`;
 
 const EXAMPLE = {
-  code: "k7Q2mX9pLw",
+  code: "CX-7K2B-1509",
   from: { name: "Chidi Eze", alias: "chidi.eze" },
-  sentTo: "ayora",
 };
 
 /** The Figma examples, shown only where PAGE_PREVIEWS=on (never on the live site). */
 export const REQUEST_PREVIEWS: Record<RequestView["state"], RequestView> = {
-  open: { state: "open", ...EXAMPLE },
-  paid: { state: "paid", ...EXAMPLE },
+  open: { state: "open", ...EXAMPLE, sentTo: "ayora" },
+  paid: { state: "paid", ...EXAMPLE, sentTo: "ayora" },
   expired: { state: "expired", ...EXAMPLE },
   cancelled: { state: "cancelled", ...EXAMPLE },
   not_real: { state: "not_real" },
@@ -71,11 +91,19 @@ export function requestPreview(asked: unknown, previews: string | undefined): Re
     : null;
 }
 
-/**
- * Reads a link. Until the app makes requests (REQUESTS_LIVE), none is real.
- * W5.1 adds the look-up (a web function, after isRequestCode) with app M7.
- */
-export async function readRequest(code: unknown): Promise<RequestView> {
-  void code;
-  return { state: "not_real" };
+/** What the database says about a code (lib/requests/store). */
+export interface CodeLink {
+  outcome: "open" | "paid" | "expired" | "cancelled" | "not_real";
+  ownerName: string | null;
+  ownerAlias: string | null;
+}
+
+/** Turns the database's answer into what the page shows. */
+export function viewOf(code: string, link: CodeLink): RequestView {
+  if (link.outcome === "not_real" || !link.ownerAlias) return { state: "not_real" };
+  return {
+    state: link.outcome,
+    code,
+    from: { name: shownName(link.ownerName), alias: link.ownerAlias },
+  };
 }

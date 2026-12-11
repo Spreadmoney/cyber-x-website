@@ -9,6 +9,7 @@ import { Icon } from "@/components/site/Icon";
 import { SiteLink } from "@/components/site/SiteLink";
 import { checkPayment } from "@/lib/check/actions";
 import type { CheckState } from "@/lib/check/rules";
+import { HONEYPOT_FIELD, STAMP_FIELD } from "@/lib/forms/fields";
 import { href } from "@/lib/site/routes";
 
 const CRUMB = (
@@ -40,11 +41,20 @@ function Status({ tone }: { tone: "ok" | "warn" | "info" }) {
 }
 
 /**
- * Check a payment (W4.2; Figma Check a payment, Real, Not found). Built ahead
- * of the app: until it can send payments, a check answers "Checks start
- * soon" (see CHECKS_LIVE in lib/check/rules).
+ * Check a payment (W4; Figma Check a payment, Real, Not found). The form
+ * carries a stamp of when it was served and a field nobody sees (the quiet
+ * bot check); the server answers Real, Not found or, after too many checks
+ * from one visitor, Paused.
  */
-export function CheckFlow({ initial, live }: { initial: CheckState; live: boolean }) {
+export function CheckFlow({
+  initial,
+  live,
+  stamp,
+}: {
+  initial: CheckState;
+  live: boolean;
+  stamp: string;
+}) {
   const [state, action, pending] = useActionState(checkPayment, initial);
   // "Check again" goes back to the form with what was typed; a new answer
   // from the server shows again.
@@ -88,9 +98,33 @@ export function CheckFlow({ initial, live }: { initial: CheckState; live: boolea
         />
       );
     }
-    const notFound = state.step === "not_found";
     // Non-breaking hyphens keep a reference on one line.
     const ref = state.reference.replaceAll("-", "\u2011");
+    if (state.step === "paused") {
+      return (
+        <PageHero
+          tone="paper"
+          crumb={<Status tone="info" />}
+          title="Too many checks for now."
+          sub={`Checks from here pause for a short while. Try ${ref} for ${state.amount} again ${state.until}.`}
+          card={
+            <div className="flex flex-col gap-4">
+              <Note tone="blue">
+                This protects people’s payments from guessing. Until then, don’t hand anything over
+                until the money is in your own account.
+              </Note>
+              <Button variant="primary" onClick={again}>
+                Back to the form
+              </Button>
+              <ButtonLink href={href("help")} variant="soft">
+                Help centre
+              </ButtonLink>
+            </div>
+          }
+        />
+      );
+    }
+    const notFound = state.step === "not_found";
     return (
       <PageHero
         tone="paper"
@@ -127,6 +161,7 @@ export function CheckFlow({ initial, live }: { initial: CheckState; live: boolea
   }
 
   const errors = state.step === "form" && state !== dismissed ? (state.errors ?? {}) : {};
+  const notice = state.step === "form" && state !== dismissed ? state.notice : undefined;
   return (
     <PageHero
       tone="paper"
@@ -143,7 +178,7 @@ export function CheckFlow({ initial, live }: { initial: CheckState; live: boolea
         <form
           action={action}
           noValidate
-          className="flex flex-col gap-4"
+          className="relative flex flex-col gap-4"
           aria-label="Check a payment"
         >
           <div className="flex flex-col gap-1.5">
@@ -193,9 +228,30 @@ export function CheckFlow({ initial, live }: { initial: CheckState; live: boolea
               </p>
             ) : null}
           </div>
+          {/* The quiet bot check: a field people never see, and when the form was served. */}
+          <div
+            aria-hidden="true"
+            className="absolute top-auto -left-[9999px] h-px w-px overflow-hidden"
+          >
+            <label htmlFor={`${id}-website`}>Leave this empty</label>
+            <input
+              id={`${id}-website`}
+              name={HONEYPOT_FIELD}
+              type="text"
+              tabIndex={-1}
+              autoComplete="off"
+              defaultValue=""
+            />
+          </div>
+          <input type="hidden" name={STAMP_FIELD} value={stamp} />
           <p className={`${TYPE.cap} text-muted-fg`}>
             Both are on the receipt. We never ask for a PIN or password here.
           </p>
+          {notice ? (
+            <Note tone="amber">
+              <span role="status">{notice}</span>
+            </Note>
+          ) : null}
           {live ? null : <Note tone="blue">Checks start when Cyber X payments go live.</Note>}
           <Button type="submit" variant="primary" disabled={pending} aria-busy={pending}>
             Check payment

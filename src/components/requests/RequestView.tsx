@@ -59,7 +59,37 @@ function Status({ tone }: { tone: "ok" | "wait" | "warn" }) {
  * A payment request link (W5; Figma Payment request link, Paid, Expired,
  * Cancelled, Not a real link). Never the amount or what it's for.
  */
-export function RequestPage({ view, appUrl }: { view: RequestView; appUrl: string }) {
+export function RequestPage({
+  view,
+  appUrl,
+  cantReach,
+}: {
+  view: RequestView;
+  appUrl: string;
+  /** The database couldn't be reached: say so, never that the link is fake. */
+  cantReach?: boolean;
+}) {
+  if (cantReach) {
+    return (
+      <PageHero
+        tone="paper"
+        crumb={<Status tone="wait" />}
+        title="We can’t reach Cyber X right now."
+        sub="Try this link again in a moment. If it keeps happening, open it in the Cyber X app."
+        card={
+          <div className="flex flex-col gap-4">
+            <Note tone="grey" icon="lock">
+              We never show an amount on the web, and we won’t call a link fake while we can’t check
+              it.
+            </Note>
+            <ButtonLink href={appUrl} variant="soft">
+              Open the app
+            </ButtonLink>
+          </div>
+        }
+      />
+    );
+  }
   if (view.state === "not_real") {
     return (
       <PageHero
@@ -88,7 +118,11 @@ export function RequestPage({ view, appUrl }: { view: RequestView; appUrl: strin
     return (
       <PageHero
         tag="Payment request"
-        title={`${firstName(from.name)} sent you a request.`}
+        title={
+          sentTo
+            ? `${firstName(from.name)} sent you a request.`
+            : `${firstName(from.name)} is asking for a payment.`
+        }
         sub="Open it in the Cyber X app to see what it’s for, and pay if you agree."
         after={
           <div className="w-full rounded-[20px] border border-white/50 bg-white/14 p-4 shadow-[0_12px_32px_rgba(10,23,77,0.18)]">
@@ -97,7 +131,7 @@ export function RequestPage({ view, appUrl }: { view: RequestView; appUrl: strin
         }
         card={
           <div className="flex flex-col gap-4">
-            <SentTo alias={sentTo} />
+            {sentTo ? <SentTo alias={sentTo} /> : null}
             <Note tone="grey" icon="lock">
               The amount and what it’s for appear in the app, once it checks who’s signed in. We
               never show them on the web, because links get forwarded.
@@ -122,7 +156,13 @@ export function RequestPage({ view, appUrl }: { view: RequestView; appUrl: strin
   type Copy = { tone: "ok" | "wait"; title: string; sub: string };
   const copy: Copy = (
     {
-      paid: { tone: "ok", title: "Paid in full.", sub: "Nothing more to pay on this request." },
+      paid: {
+        tone: "ok",
+        title: "Paid in full.",
+        sub: sentTo
+          ? "Nothing more to pay on this request."
+          : `This code has been paid. ${firstName(from.name)} can share a new one if there’s more to pay.`,
+      },
       expired: {
         tone: "wait",
         title: "This request has expired.",
@@ -145,7 +185,7 @@ export function RequestPage({ view, appUrl }: { view: RequestView; appUrl: strin
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-4">
             <Requester name={from.name} alias={from.alias} />
-            <SentTo alias={sentTo} line />
+            {sentTo ? <SentTo alias={sentTo} line /> : null}
           </div>
           {view.state === "paid" ? (
             <ButtonLink href={appUrl} variant="soft">

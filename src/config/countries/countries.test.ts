@@ -99,8 +99,12 @@ describe("Nigeria", () => {
   });
 
   it("knows NIN and BVN as 11-digit numbers", () => {
-    expect(pack.identity.nationalIdNumber).toEqual({ name: "NIN", digits: 11 });
-    expect(pack.identity.bankIdNumber).toEqual({ name: "BVN", digits: 11 });
+    expect(pack.identity.nationalIdNumber).toMatchObject({
+      name: "NIN",
+      digits: 11,
+      issuer: "NIMC",
+    });
+    expect(pack.identity.bankIdNumber).toMatchObject({ name: "BVN", digits: 11 });
   });
 
   it("caps a new phone at ₦20,000.00 for 24 hours", () => {

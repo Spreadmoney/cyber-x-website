@@ -19,9 +19,10 @@ const PAGES = [
   "/sign-in",
   "/check",
   "/report",
-  "/r/k7Q2mX9pLw",
+  "/r/CX-7K2B-1509",
   "/contact",
-  "/s/kemi7Q2mX9?preview=link",
+  "/s/K7M2",
+  "/o/8QK3",
 ];
 
 /** Records every policy violation the page reports, from before it loads. */

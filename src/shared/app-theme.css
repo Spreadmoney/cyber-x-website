@@ -41,6 +41,7 @@
   /* Motion */
   --animate-caret: caret-blink 1.1s step-end infinite;
   --animate-shake: shake 0.32s ease-in-out;
+  --animate-slide-down: slide-down 0.2s ease-out;
 
   @keyframes shake {
     0%,
@@ -54,6 +55,13 @@
     40%,
     80% {
       transform: translateX(8px);
+    }
+  }
+
+  @keyframes slide-down {
+    from {
+      transform: translateY(-16px);
+      opacity: 0;
     }
   }
 
