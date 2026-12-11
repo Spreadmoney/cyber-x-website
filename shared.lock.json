@@ -61,6 +61,18 @@
       "from": "src/lib/phone.test.ts",
       "sha256": "ccfb29adb43fbdca96fc3b445d39c3d989c7bdd2735481ba01021ee149283799"
     },
+    "src/lib/sms/rules.ts": {
+      "from": "src/lib/sms/rules.ts",
+      "sha256": "060427fc3caa76989c42fdee799cd6c04043d4e8067c53f0a5ad7a3f17e2dd33"
+    },
+    "src/lib/sms/rules.test.ts": {
+      "from": "src/lib/sms/rules.test.ts",
+      "sha256": "17aef40067d53650291794a09dcab6fc804dc11a5afcb1f60112f63d0e43ff8a"
+    },
+    "src/lib/services/sms.ts": {
+      "from": "src/lib/services/sms.ts",
+      "sha256": "681fc9771bd8e56310e274f584d641137519d0fbef0383d24c0b593aadfd192a"
+    },
     "db/local-supabase-shim.sql": {
       "from": "scripts/db/local-supabase-shim.sql",
       "sha256": "3dc2277803de46f2370aa7497e85371b4f2b78f4314bfa505b5f068680fc9e9c"

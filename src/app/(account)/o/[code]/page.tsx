@@ -42,5 +42,14 @@ export default async function OrderPage({ params, searchParams }: Props) {
     done: readQuery(query.done),
   };
   const notice = readQuery(query.notice) === "cant_reach" ? FORM_NOTICES.cantReach : undefined;
-  return <OrderScreen screen={screenFor(view, asked)} order={view} notice={notice} />;
+  const { websiteUrl } = readAddresses();
+  return (
+    <OrderScreen
+      screen={screenFor(view, asked)}
+      order={view}
+      notice={notice}
+      texted={readQuery(query.texted) === "1"}
+      orderLink={`${websiteUrl}/o/${code}`}
+    />
+  );
 }

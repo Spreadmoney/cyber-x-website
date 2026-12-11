@@ -102,7 +102,9 @@ test.describe("Pay me safely link (W6)", () => {
       await expect(
         page.getByRole("heading", { level: 1, name: "Your payment is held." }),
       ).toBeVisible();
-      await expect(page.getByText(/texted a link to \+234 801 •••• 678/)).toBeVisible();
+      // Texts are off in the tests: the page itself is the link, and says so.
+      await expect(page.getByText(/This page is your order’s link/)).toBeVisible();
+      await expect(page.getByText(/\/o\/[0-9A-Z]{4}$/)).toBeVisible();
       await expect(page.getByText(sale.reference)).toBeVisible();
       expect(page.url()).toMatch(/\/o\/[0-9A-Z]{4}\?paid=1$/);
       expect(await saleStatus(sale)).toBe("paid");

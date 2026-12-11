@@ -29,6 +29,10 @@ export const SHARED = [
   { from: "src/lib/alias.test.ts" },
   { from: "src/lib/phone.ts" },
   { from: "src/lib/phone.test.ts" },
+  // Text messages: the providers' rules and the one sender (codes and notices).
+  { from: "src/lib/sms/rules.ts" },
+  { from: "src/lib/sms/rules.test.ts" },
+  { from: "src/lib/services/sms.ts" },
   // The app's database, so the website's tests can build a real one (W2).
   // Add each new migration the website relies on, then sync.
   { from: "scripts/db/local-supabase-shim.sql", to: "db/local-supabase-shim.sql" },

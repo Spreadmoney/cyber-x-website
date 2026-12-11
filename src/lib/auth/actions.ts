@@ -28,7 +28,7 @@ import {
   newSecret,
   visitorHash,
 } from "./secrets";
-import { SMS_SIMULATED, deliverCode } from "./sms";
+import { deliverCode, textsOff, type CodeDelivery } from "./sms";
 import * as store from "./store";
 
 /** Where a sign-in on the website has got to (W2.1). */
@@ -46,6 +46,8 @@ export type SignInState =
       testCode?: string;
       /** True while no text is sent: the screen says so. */
       testMode?: boolean;
+      /** A real text was tried and didn't go: the screen says so. */
+      textFailed?: boolean;
       expiresInMs?: number;
       resendInMs?: number;
       error?: string;
@@ -103,12 +105,14 @@ async function sendTheCode(secret: string, error?: string): Promise<SignInState>
     };
   }
   // Nothing matched what was typed: nothing is sent, and the screen can't tell.
-  const delivery = sent.deliver && sent.phone ? await deliverCode(sent.phone, code) : {};
+  const delivery: CodeDelivery =
+    sent.deliver && sent.phone ? await deliverCode(sent.phone, code) : { simulated: true };
   return {
     step: "code",
     number: sent.shownPhone ? maskedNumber(sent.phone) : null,
     testCode: delivery.showOnScreen,
-    testMode: SMS_SIMULATED,
+    testMode: textsOff(),
+    ...(delivery.failed ? { textFailed: true } : {}),
     expiresInMs: (sent.expiresAt?.getTime() ?? now) - now,
     resendInMs: (sent.resendAt?.getTime() ?? now) - now,
     error,

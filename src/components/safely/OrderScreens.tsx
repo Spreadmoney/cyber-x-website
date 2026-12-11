@@ -92,10 +92,16 @@ export function OrderScreen({
   screen,
   order,
   notice,
+  texted = false,
+  orderLink,
 }: {
   screen: ScreenName;
   order: OrderView;
   notice?: string;
+  /** The order's link went by text to the number that paid (a provider is set up). */
+  texted?: boolean;
+  /** The order's full address, to keep when no text went. */
+  orderLink?: string;
 }) {
   const { seller } = order;
   const here = orderPath(order.code);
@@ -115,7 +121,14 @@ export function OrderScreen({
               <h2 className={TYPE.h4}>What happens next</h2>
               <Steps
                 items={[
-                  [`We’ve texted a link to ${order.maskedPhone}.`],
+                  texted
+                    ? [`We’ve texted your order’s link to ${order.maskedPhone}.`]
+                    : [
+                        "This page is your order’s link. Keep it.",
+                        orderLink ? (
+                          <span className="font-mono break-all">{orderLink}</span>
+                        ) : undefined,
+                      ],
                   [
                     "When your order arrives, open the link and tap “It arrived”.",
                     `${seller.first} is paid then.`,

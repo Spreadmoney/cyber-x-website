@@ -171,11 +171,55 @@ describe("test numbers", () => {
   });
 
   it("shows a code on the screen only for a test number while texts are off", async () => {
-    const { deliverCode } = await import("./sms");
+    const { deliverCode, textOrderLink, textsOff } = await import("./sms");
+    vi.stubEnv("SENDCHAMP_API_KEY", "");
+    vi.stubEnv("AFRICASTALKING_API_KEY", "");
+    vi.stubEnv("TERMII_API_KEY", "");
     vi.stubEnv("SMS_TEST_NUMBERS", "+2348012345678");
-    expect(await deliverCode("+2348012345678", "123456")).toEqual({ showOnScreen: "123456" });
-    expect(await deliverCode("+2348112345678", "123456")).toEqual({});
+    expect(textsOff()).toBe(true);
+    expect(await deliverCode("+2348012345678", "123456")).toEqual({
+      simulated: true,
+      showOnScreen: "123456",
+    });
+    expect(await deliverCode("+2348112345678", "123456")).toEqual({ simulated: true });
+    expect(await textOrderLink("+2348112345678", "https://x/o/8QK3")).toBe(false);
     vi.stubEnv("SMS_TEST_NUMBERS", "");
-    expect(await deliverCode("+2348012345678", "123456")).toEqual({});
+    expect(await deliverCode("+2348012345678", "123456")).toEqual({ simulated: true });
+  });
+
+  it("texts a real code through the provider once one is set up, except to test numbers", async () => {
+    const { deliverCode, textOrderLink, textsOff } = await import("./sms");
+    vi.stubEnv("SENDCHAMP_API_KEY", "sc_public_test_key");
+    vi.stubEnv("SMS_TEST_NUMBERS", "+23480*");
+    const calls: { url: string; body: string }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init: { body: string }) => {
+        calls.push({ url, body: init.body });
+        return new Response(JSON.stringify({ status: "success", code: 200 }), { status: 200 });
+      }),
+    );
+    expect(textsOff()).toBe(false);
+    expect(await deliverCode("+2348012345678", "123456")).toEqual({
+      simulated: true,
+      showOnScreen: "123456",
+    });
+    expect(calls).toHaveLength(0);
+    expect(await deliverCode("+2349012345678", "654321")).toEqual({ simulated: false });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.body).toContain("654321");
+    expect(calls[0]!.body).toContain("2349012345678");
+    expect(await textOrderLink("+2349012345678", "https://x/o/8QK3")).toBe(true);
+    expect(calls[1]!.body).toContain("https://x/o/8QK3");
+    expect(calls[1]!.body).not.toMatch(/PIN.*\d{6}/);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("no", { status: 401 })),
+    );
+    expect(await deliverCode("+2349012345678", "111111")).toEqual({
+      simulated: false,
+      failed: true,
+    });
+    vi.unstubAllGlobals();
   });
 });

@@ -266,6 +266,13 @@ function CodeCard({
           Test mode: no text is sent yet. Your code is{" "}
           <strong className="font-mono font-medium">{code.testCode}</strong>.
         </Note>
+      ) : code.textFailed ? (
+        <Note tone="amber">
+          <span role="status">
+            We couldn’t send the text just now. Ask for a new code in a moment, or sign in with a
+            passkey instead.
+          </span>
+        </Note>
       ) : code.testMode ? (
         <Note tone="blue">
           Test mode: no text is sent yet, so a code shows here only for Cyber X test numbers. You

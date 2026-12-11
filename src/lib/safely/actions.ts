@@ -6,9 +6,10 @@ import { getCountryPack } from "@/config/countries";
 import { maskedNumber, readWho } from "@/lib/auth/identity";
 import { formatWhen } from "@/lib/auth/rules";
 import { codeHash, newCode } from "@/lib/auth/secrets";
-import { deliverCode } from "@/lib/auth/sms";
+import { deliverCode, textOrderLink } from "@/lib/auth/sms";
 import { CantReachError } from "@/lib/db";
 import { botVerdict } from "@/lib/forms/bot";
+import { readAddresses } from "@/lib/env/addresses";
 import { visitorFromHeaders } from "@/lib/forms/visitor";
 
 import { tokenOutcome } from "./card";
@@ -69,7 +70,13 @@ export async function payByCard(form: FormData): Promise<{ problem: string }> {
     if (error instanceof CantReachError) return { problem: PAY_PROBLEMS.cantReach };
     throw error;
   }
-  redirect(orderPath(orderCode, "paid=1"));
+  // The order's link, by text (once a provider is set up). The page shows
+  // the link too, so a text that doesn't go loses nothing.
+  const texted = await textOrderLink(
+    phone.value,
+    `${readAddresses().websiteUrl}${orderPath(orderCode)}`,
+  ).catch(() => false);
+  redirect(orderPath(orderCode, texted ? "paid=1&texted=1" : "paid=1"));
 }
 
 /**
@@ -98,7 +105,13 @@ export async function openOrder(previous: OpenState, form: FormData): Promise<Op
         return { step: "enter", masked, resendAt, notice: OPEN_NOTICES.tooSoon };
       }
       const delivery = await deliverCode(sent.phone!, digits);
-      return { step: "enter", masked, resendAt, testCode: delivery.showOnScreen };
+      return {
+        step: "enter",
+        masked,
+        resendAt,
+        ...(delivery.showOnScreen ? { testCode: delivery.showOnScreen } : {}),
+        ...(delivery.failed ? { notice: OPEN_NOTICES.textFailed } : {}),
+      };
     }
     const typed = readDigits(form.get("digits"));
     if (!typed) return { ...previous, step: "enter", notice: OPEN_NOTICES.digits };

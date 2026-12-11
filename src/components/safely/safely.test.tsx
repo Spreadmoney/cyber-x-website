@@ -151,7 +151,7 @@ describe("Pay me safely screens (W6)", () => {
   });
 
   it.each([
-    ["held", "Your payment is held.", /texted a link to \+234 812 •••• 789/],
+    ["held", "Your payment is held.", /This page is your order’s link/],
     ["waiting", "Your order.", /You can cancel until Kemi sends it/],
     ["cancel", "Cancel your order?", /Back to your card/],
     ["cancelled", "Order cancelled.", /on its way back to your card ending 1111/],
@@ -188,6 +188,14 @@ describe("Pay me safely screens (W6)", () => {
       "/o/8QK3?step=problem",
     );
     expect(screen.getByRole("status")).toHaveTextContent("can’t reach");
+  });
+
+  it("held, with the link texted once a provider is set up", () => {
+    render(<OrderScreen screen="held" order={order} texted orderLink="https://x/o/8QK3" />);
+    expect(screen.getByText(/texted your order’s link to \+234 812 •••• 789/)).toBeInTheDocument();
+    expect(screen.queryByText("https://x/o/8QK3")).not.toBeInTheDocument();
+    render(<OrderScreen screen="held" order={order} orderLink="https://x/o/8QK3" />);
+    expect(screen.getByText("https://x/o/8QK3")).toBeInTheDocument();
   });
 
   it("money back because it wasn't sent in time", () => {
