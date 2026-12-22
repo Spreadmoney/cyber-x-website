@@ -111,7 +111,9 @@ async function sendTheCode(secret: string, error?: string): Promise<SignInState>
   let delivery: CodeDelivery = { went: "nowhere" };
   if (sent.deliver && sent.phone) {
     // Texts off, email on: the code goes to the account's verified email.
-    const email = textsOff() && !emailOff() ? await store.codeEmail(token) : null;
+    // The door is a newer app migration: if it isn't there yet, the code
+    // goes nowhere (as before) rather than the page failing.
+    const email = textsOff() && !emailOff() ? await store.codeEmail(token).catch(() => null) : null;
     delivery = await deliverCode(sent.phone, code, { email });
   }
   return {

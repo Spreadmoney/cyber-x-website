@@ -212,6 +212,9 @@ describe("password, then a code", () => {
     mocked.codeEmail.mockResolvedValue(null);
     expect(await actions.signInWithCode("@ayora")).toMatchObject({ went: "nowhere" });
     expect(calls).toHaveLength(1);
+    // The door not there yet (the app's migration not applied): nowhere, not a failed page.
+    mocked.codeEmail.mockRejectedValue(new Error("function web.signin_code_email does not exist"));
+    expect(await actions.signInWithCode("@ayora")).toMatchObject({ step: "code", went: "nowhere" });
     vi.unstubAllGlobals();
   });
 
