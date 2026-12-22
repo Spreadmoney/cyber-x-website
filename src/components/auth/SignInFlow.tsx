@@ -124,7 +124,11 @@ export function SignInFlow({
     return (
       <PageHero
         title="Check it’s you."
-        sub={`We texted a 6-digit code to ${code.number ?? "the number on your account"}.`}
+        sub={
+          code.went === "email"
+            ? "We emailed a 6-digit code to the email address on your account."
+            : `We texted a 6-digit code to ${code.number ?? "the number on your account"}.`
+        }
         card={
           <CodeCard
             key={code.testCode ?? "code"}
@@ -269,14 +273,19 @@ function CodeCard({
       ) : code.textFailed ? (
         <Note tone="amber">
           <span role="status">
-            We couldn’t send the text just now. Ask for a new code in a moment, or sign in with a
-            passkey instead.
+            We couldn’t send the {code.went === "email" ? "email" : "text"} just now. Ask for a new
+            code in a moment, or sign in with a passkey instead.
           </span>
+        </Note>
+      ) : code.went === "email" ? (
+        <Note tone="blue">
+          Texts aren’t on yet, so your code went to the email address on your Cyber X account. Check
+          that inbox, and its spam folder.
         </Note>
       ) : code.testMode ? (
         <Note tone="blue">
-          Test mode: no text is sent yet, so a code shows here only for Cyber X test numbers. You
-          can sign in with a passkey instead.
+          Test mode: no text is sent yet, so a code shows here only for Cyber X test numbers, and by
+          email for accounts with a verified email. You can sign in with a passkey instead.
         </Note>
       ) : null}
       {resend.left > 0 ? (

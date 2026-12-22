@@ -255,6 +255,8 @@ export const OPEN_NOTICES = {
   expired: "That code has expired. Ask for a new one.",
   burned: "Too many wrong tries. Ask for a new code.",
   textFailed: "We couldn’t send the text just now. Ask for a new code in a moment.",
+  noTexts:
+    "Texts aren’t on yet, so no code can reach this number. Open your order in the browser you paid with.",
   cantReach: FORM_NOTICES.cantReach,
 } as const;
 

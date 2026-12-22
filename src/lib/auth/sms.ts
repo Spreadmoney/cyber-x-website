@@ -1,26 +1,71 @@
 import "server-only";
 
-import { deliverSignupCode, deliverSmsNotice, smsSimulated } from "@/lib/services/sms";
-import { plainText } from "@/lib/sms/rules";
+import { createHash } from "node:crypto";
+
+import { getCountryPack } from "@/config/countries";
+import {
+  codeEmail,
+  emailAnswer,
+  emailRequest,
+  emailSetup,
+  isTestAddress,
+  type EmailConfig,
+  type EmailMessage,
+} from "@/lib/email/rules";
+import {
+  codeMessage,
+  isTestNumber as isProviderTestNumber,
+  plainText,
+  smsAnswer,
+  smsRequest,
+  smsSetup,
+  type SmsConfig,
+} from "@/lib/sms/rules";
 
 import { readWho } from "./identity";
 
 /**
- * Texting a code (sign-in, W2; opening an order, W6) and a notice (an
- * order's link, W6). The sending is the app's (`lib/services/sms`, shared):
- * real texts go through Sendchamp, Africa's Talking or Termii once that
- * provider's settings are in the website's Vercel project and .env.local,
- * the same names as the app's (see docs/DEMO_INTEGRATIONS.md there).
+ * Sending a code (sign-in, W2; opening an order, W6) and a notice (an
+ * order's link, W6). The providers' rules are the app's, shared
+ * (`lib/sms/rules`, `lib/email/rules`): the same settings in the website's
+ * Vercel project turn the same providers on. The sending is the website's
+ * own, because the app's sender reads its database as the server.
  *
- * Until then nothing is sent, and a code shows on the screen only for the
- * test numbers below, so a stranger who knows someone's alias or number
- * can't sign in as them (Ayora, 17 Nov 2026). Those numbers keep getting
- * their code on the screen after a provider is set up, so the phone and
- * desktop tests never send a real text.
+ * Where a code goes, in order (the app's rule, 14 Dec 2026):
+ *   1. a test number: shown on the screen, and nothing is sent;
+ *   2. texts on (Sendchamp, Africa's Talking or Termii): by text;
+ *   3. texts off, email on (Resend) and the account has a verified email:
+ *      by email;
+ *   4. otherwise: nowhere, and the screen says so. Texts are off until a
+ *      provider is set up, so a stranger who knows an alias can't sign in.
  */
 
-/** True while no provider is set up: no real text is sent to anyone. */
-export const textsOff = (): boolean => smsSimulated();
+let warnedTexts = false;
+let warnedEmail = false;
+
+function texts(): SmsConfig | null {
+  const setup = smsSetup(process.env);
+  if (setup.problem && !warnedTexts) {
+    warnedTexts = true;
+    console.warn(`Texts: still in test mode. ${setup.problem}`);
+  }
+  return setup.config;
+}
+
+function email(): EmailConfig | null {
+  const setup = emailSetup(process.env);
+  if (setup.problem && !warnedEmail) {
+    warnedEmail = true;
+    console.warn(`Email: still in test mode. ${setup.problem}`);
+  }
+  return setup.config;
+}
+
+/** True while no text provider is set up: no real text is sent to anyone. */
+export const textsOff = (): boolean => texts() === null;
+
+/** True while Resend isn't set up: no real email is sent to anyone. */
+export const emailOff = (): boolean => email() === null;
 
 /**
  * The test numbers. Set in Vercel as SMS_TEST_NUMBERS: numbers written any
@@ -53,25 +98,81 @@ export function isTestNumber(phone: string, numbers: TestNumbers): boolean {
   return numbers.exact.has(phone) || numbers.prefixes.some((start) => phone.startsWith(start));
 }
 
+const testNumber = (phone: string): boolean =>
+  isTestNumber(phone, readTestNumbers(process.env.SMS_TEST_NUMBERS)) ||
+  (texts() !== null && isProviderTestNumber(phone, texts()!.testNumbers, getCountryPack()));
+
+/** One request to a provider: once more after a dropped line or a busy moment, then given up. */
+async function post(
+  kind: "Texts" | "Email",
+  request: { url: string; headers: Record<string, string>; body: string },
+  judge: (status: number, body: string) => { sent: boolean; again: boolean; why: string },
+): Promise<boolean> {
+  let why = "unreachable";
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const response = await fetch(request.url, {
+        method: "POST",
+        headers: request.headers,
+        body: request.body,
+        signal: AbortSignal.timeout(10_000),
+      });
+      const answer = judge(response.status, await response.text().catch(() => ""));
+      if (answer.sent) return true;
+      why = answer.why;
+      if (!answer.again) break;
+    } catch (error) {
+      why = (error as { name?: string }).name === "TimeoutError" ? "timed out" : "unreachable";
+    }
+  }
+  // Why, for whoever reads the server's log: never the number, the address or the words.
+  console.warn(`${kind}: one was not sent (${why}).`);
+  return false;
+}
+
+const sendText = (settings: SmsConfig, phone: string, text: string) =>
+  post("Texts", smsRequest(settings, phone, text), (status, body) => {
+    const answer = smsAnswer(settings, status, body);
+    // Refused (a wrong key, the sender name, the balance): asking again won't help.
+    return { ...answer, again: status >= 500 };
+  });
+
+const sendEmail = (settings: EmailConfig, to: string, message: EmailMessage, once: string) =>
+  post("Email", emailRequest(settings, to, message, once), emailAnswer);
+
 export interface CodeDelivery {
-  /** No real text went: texts are off, or this is a test number. */
-  simulated: boolean;
-  /** Only ever set when no real text was sent: the code, for the screen. */
+  /** Where the code went: by text, by email, or on the screen (a test number). */
+  went: "text" | "email" | "screen" | "nowhere";
+  /** Only ever set when no real text or email was sent: the code, for the screen. */
   showOnScreen?: string;
-  /** A real text was tried and the provider didn't take it (the server's log says why). */
+  /** A real text or email was tried and the provider didn't take it. */
   failed?: boolean;
 }
 
-export async function deliverCode(phone: string, code: string): Promise<CodeDelivery> {
-  if (isTestNumber(phone, readTestNumbers(process.env.SMS_TEST_NUMBERS)))
-    return { simulated: true, showOnScreen: code };
-  if (smsSimulated()) return { simulated: true };
-  const sent = await deliverSignupCode(phone, code);
-  return {
-    simulated: sent.simulated,
-    ...(sent.showOnScreen ? { showOnScreen: sent.showOnScreen } : {}),
-    ...(sent.failed ? { failed: true } : {}),
-  };
+/**
+ * A code for this number. `email` is the account's verified email, when the
+ * caller has one to offer (a sign-in past its password) and texts are off.
+ */
+export async function deliverCode(
+  phone: string,
+  code: string,
+  options: { email?: string | null } = {},
+): Promise<CodeDelivery> {
+  if (testNumber(phone)) return { went: "screen", showOnScreen: code };
+  const byText = texts();
+  if (byText) {
+    const sent = await sendText(byText, phone, codeMessage(code));
+    return sent ? { went: "text" } : { went: "text", failed: true };
+  }
+  const byEmail = email();
+  const to = options.email?.trim() ?? "";
+  if (byEmail && to && !isTestAddress(to, byEmail.testAddresses)) {
+    // Named after the address and the code, so asking again can't send it twice.
+    const once = `code-${createHash("sha256").update(`${to}:${code}`).digest("hex").slice(0, 40)}`;
+    const sent = await sendEmail(byEmail, to, codeEmail(code), once);
+    return sent ? { went: "email" } : { went: "email", failed: true };
+  }
+  return { went: "nowhere" };
 }
 
 /**
@@ -80,13 +181,13 @@ export async function deliverCode(phone: string, code: string): Promise<CodeDeli
  * nothing. Returns whether a real text went.
  */
 export async function textOrderLink(phone: string, link: string): Promise<boolean> {
-  if (smsSimulated() || isTestNumber(phone, readTestNumbers(process.env.SMS_TEST_NUMBERS)))
-    return false;
-  const sent = await deliverSmsNotice(
+  const byText = texts();
+  if (!byText || testNumber(phone)) return false;
+  return sendText(
+    byText,
     phone,
     plainText(
       `Your Cyber X order: ${link} . Open it to follow your order, and tap "It arrived" when it does. Cyber X never asks for a PIN or a code by text.`,
     ),
   );
-  return !sent.simulated;
 }

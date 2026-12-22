@@ -22,6 +22,14 @@ X's own code, and where each stands.
 Not on the website at all: Connect with Google, email, identity checks,
 bills, USSD: those are the app's.
 
+## Turned on today (17 Dec): codes by email
+
+Add the app's `RESEND_API_KEY` and `EMAIL_FROM` to the website's Vercel
+project and redeploy. Then anyone whose account has a verified email can
+sign in on the website with alias and password, with no text provider and
+without being a test number. Pay me safely's order code has no account
+behind it, so it still needs texts (or the browser that paid).
+
 ## To turn real texts on for the website
 
 In the website's Vercel project (Settings → Environment Variables), add the

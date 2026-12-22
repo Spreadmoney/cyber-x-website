@@ -28,7 +28,7 @@ import {
   newSecret,
   visitorHash,
 } from "./secrets";
-import { deliverCode, textsOff, type CodeDelivery } from "./sms";
+import { deliverCode, emailOff, textsOff, type CodeDelivery } from "./sms";
 import * as store from "./store";
 
 /** Where a sign-in on the website has got to (W2.1). */
@@ -44,9 +44,11 @@ export type SignInState =
       number?: string | null;
       /** Test mode only, and only for test numbers: the code, shown on the screen. */
       testCode?: string;
+      /** Where the code went: by text, by email, on the screen, or nowhere (the screen says so). */
+      went?: "text" | "email" | "screen" | "nowhere";
       /** True while no text is sent: the screen says so. */
       testMode?: boolean;
-      /** A real text was tried and didn't go: the screen says so. */
+      /** A real text or email was tried and didn't go: the screen says so. */
       textFailed?: boolean;
       expiresInMs?: number;
       resendInMs?: number;
@@ -92,7 +94,8 @@ function stopped(outcome: string): SignInState | null {
 /** Sends a code for this sign-in and says what the code screen shows. */
 async function sendTheCode(secret: string, error?: string): Promise<SignInState> {
   const code = newCode();
-  const sent = await store.sendCode(hashSecret(secret), codeHash(secret, code));
+  const token = hashSecret(secret);
+  const sent = await store.sendCode(token, codeHash(secret, code));
   if (sent.status === "gone") return { step: "details", error: MESSAGES.gone };
   if (sent.status === "limit")
     return { step: "stopped", message: MESSAGES.limit(when(sent.retryAt)) };
@@ -105,12 +108,17 @@ async function sendTheCode(secret: string, error?: string): Promise<SignInState>
     };
   }
   // Nothing matched what was typed: nothing is sent, and the screen can't tell.
-  const delivery: CodeDelivery =
-    sent.deliver && sent.phone ? await deliverCode(sent.phone, code) : { simulated: true };
+  let delivery: CodeDelivery = { went: "nowhere" };
+  if (sent.deliver && sent.phone) {
+    // Texts off, email on: the code goes to the account's verified email.
+    const email = textsOff() && !emailOff() ? await store.codeEmail(token) : null;
+    delivery = await deliverCode(sent.phone, code, { email });
+  }
   return {
     step: "code",
     number: sent.shownPhone ? maskedNumber(sent.phone) : null,
     testCode: delivery.showOnScreen,
+    went: delivery.went,
     testMode: textsOff(),
     ...(delivery.failed ? { textFailed: true } : {}),
     expiresInMs: (sent.expiresAt?.getTime() ?? now) - now,

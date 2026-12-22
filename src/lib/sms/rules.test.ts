@@ -378,3 +378,16 @@ describe("Texts: what is sent", () => {
     expect(smsAnswer(tm, 500, "<html>").why).toBe("status 500");
   });
 });
+
+describe("Texts: the line over a code box", () => {
+  it("says where the code went", async () => {
+    const { CODE_BY_EMAIL, CODE_NOT_SENT, codeLead, isCodeMark } = await import("./rules");
+    expect(codeLead(undefined)).toBe("We sent a 6-digit code to");
+    expect(codeLead("123456")).toBe("We sent a 6-digit code to");
+    expect(codeLead(CODE_BY_EMAIL)).toBe("We emailed a 6-digit code for");
+    expect(codeLead(CODE_NOT_SENT)).toBe("Enter the 6-digit code for");
+    expect(codeLead(CODE_NOT_SENT)).not.toMatch(/sent|emailed/);
+    expect(isCodeMark(CODE_BY_EMAIL)).toBe(true);
+    expect(isCodeMark("123456")).toBe(false);
+  });
+});

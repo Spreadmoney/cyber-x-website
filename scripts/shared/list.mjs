@@ -29,10 +29,13 @@ export const SHARED = [
   { from: "src/lib/alias.test.ts" },
   { from: "src/lib/phone.ts" },
   { from: "src/lib/phone.test.ts" },
-  // Text messages: the providers' rules and the one sender (codes and notices).
+  // Texts and email: the providers' rules (requests, answers, the words).
+  // The sending itself is the website's own (src/lib/auth/sms.ts): the
+  // app's sender reads its database as the server, which the website can't.
   { from: "src/lib/sms/rules.ts" },
   { from: "src/lib/sms/rules.test.ts" },
-  { from: "src/lib/services/sms.ts" },
+  { from: "src/lib/email/rules.ts" },
+  { from: "src/lib/email/rules.test.ts" },
   // The app's database, so the website's tests can build a real one (W2).
   // Add each new migration the website relies on, then sync.
   { from: "scripts/db/local-supabase-shim.sql", to: "db/local-supabase-shim.sql" },
@@ -249,5 +252,25 @@ export const SHARED = [
   {
     from: "supabase/migrations/20261207090000_web_safely.sql",
     to: "db/migrations/20261207090000_web_safely.sql",
+  },
+  {
+    from: "supabase/migrations/20261208090000_askx_chats.sql",
+    to: "db/migrations/20261208090000_askx_chats.sql",
+  },
+  {
+    from: "supabase/migrations/20261211090000_signup_email.sql",
+    to: "db/migrations/20261211090000_signup_email.sql",
+  },
+  {
+    from: "supabase/migrations/20261211100000_web_messages_admin.sql",
+    to: "db/migrations/20261211100000_web_messages_admin.sql",
+  },
+  {
+    from: "supabase/migrations/20261214090000_email_connect.sql",
+    to: "db/migrations/20261214090000_email_connect.sql",
+  },
+  {
+    from: "supabase/migrations/20261217090000_web_code_email.sql",
+    to: "db/migrations/20261217090000_web_code_email.sql",
   },
 ];

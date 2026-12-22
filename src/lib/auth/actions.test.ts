@@ -42,6 +42,7 @@ vi.mock("./store", () => ({
   startSignin: vi.fn(),
   passwordResult: vi.fn(),
   sendCode: vi.fn(),
+  codeEmail: vi.fn(),
   verifyCode: vi.fn(),
   passkeyStart: vi.fn(),
   passkeyKey: vi.fn(),
@@ -75,6 +76,9 @@ const reject = (promise: Promise<unknown>) => expect(promise).rejects.toThrow(/R
 beforeEach(() => {
   // The made-up account's number is a test number, so its code shows.
   vi.stubEnv("SMS_TEST_NUMBERS", "+2348012345678");
+  vi.stubEnv("SENDCHAMP_API_KEY", "");
+  vi.stubEnv("RESEND_API_KEY", "");
+  vi.stubEnv("EMAIL_FROM", "");
   jar.clear();
   set.mockClear();
   revalidate.mockClear();
@@ -172,9 +176,43 @@ describe("password, then a code", () => {
         step: "code",
         number: null,
         testCode: undefined,
+        went: "nowhere",
         testMode: true,
       });
     }
+    expect(mocked.codeEmail).not.toHaveBeenCalled();
+  });
+
+  it("emails the code to the account's verified email while texts are off and email is on", async () => {
+    vi.stubEnv("SMS_TEST_NUMBERS", "+2348099999999");
+    vi.stubEnv("RESEND_API_KEY", "re_test_key");
+    vi.stubEnv("EMAIL_FROM", "no-reply@mail.cyberxnetwork.com");
+    const calls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: { body: string }) => {
+        calls.push(init.body);
+        return new Response(JSON.stringify({ id: "em_1" }), { status: 200 });
+      }),
+    );
+    mocked.startSignin.mockResolvedValue({
+      pausedUntil: null,
+      passwordHash: null,
+      lockedUntil: null,
+    });
+    mocked.sendCode.mockResolvedValue({ ...sent, shownPhone: false });
+    mocked.codeEmail.mockResolvedValue("ayora@cyberxnetwork.com");
+    const state = await actions.signInWithCode("@ayora");
+    expect(state).toMatchObject({ step: "code", went: "email", testCode: undefined });
+    expect(mocked.codeEmail).toHaveBeenCalledWith(expect.any(Buffer));
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toContain("ayora@cyberxnetwork.com");
+    expect(calls[0]).toMatch(/\d{6}/);
+    // An account with no email: nowhere, as before, and nothing sent.
+    mocked.codeEmail.mockResolvedValue(null);
+    expect(await actions.signInWithCode("@ayora")).toMatchObject({ went: "nowhere" });
+    expect(calls).toHaveLength(1);
+    vi.unstubAllGlobals();
   });
 
   it("says locked, frozen, unavailable or gone", async () => {

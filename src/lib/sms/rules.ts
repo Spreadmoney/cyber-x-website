@@ -212,6 +212,33 @@ export function codeMessage(code: string): string {
   return `Your Cyber X code is ${code}. Never share it. Cyber X will never call or message you to ask for it.`;
 }
 
+/**
+ * What a code screen is handed in place of a code when the code didn't go
+ * by text (Ayora, 14 Dec 2026: until texts are on, codes go to the
+ * account's verified email). The screen says where to look; it never shows
+ * a code that was emailed.
+ */
+export const CODE_BY_EMAIL = "cx:by-email";
+export const CODE_NOT_SENT = "cx:not-sent";
+
+/** True for one of the two marks above: not a code to show. */
+export function isCodeMark(value: string | null | undefined): boolean {
+  return value === CODE_BY_EMAIL || value === CODE_NOT_SENT;
+}
+
+export const CODE_MARK_WORDS = {
+  [CODE_BY_EMAIL]:
+    "Texts aren’t on yet, so this code went to the email on this account. Check your inbox.",
+  [CODE_NOT_SENT]: "We couldn’t email your code just now. Ask for a new one in a moment.",
+} as const;
+
+/** The line over a code box: where the code went (Ayora, 14 Dec 2026). */
+export function codeLead(mark: string | null | undefined): string {
+  if (mark === CODE_BY_EMAIL) return "We emailed a 6-digit code for";
+  if (mark === CODE_NOT_SENT) return "Enter the 6-digit code for";
+  return "We sent a 6-digit code to";
+}
+
 /** A notice's words, made safe for one plain text: no curly quotes, 300 characters at most. */
 export function plainText(words: string): string {
   return words

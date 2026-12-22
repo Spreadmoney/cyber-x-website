@@ -65,6 +65,12 @@ export async function sendCode(token: Buffer, newCodeHash: Buffer) {
   };
 }
 
+/** The verified email of the account in this sign-in (past its password), or null. */
+export async function codeEmail(token: Buffer): Promise<string | null> {
+  const [row] = await asWebsite((sql) => sql`select web.signin_code_email(${token}) as email`);
+  return (row?.email as string | null) ?? null;
+}
+
 export type CodeOutcome =
   "signed_in" | "wrong" | "expired" | "stopped" | "paused" | "frozen" | "unavailable" | "gone";
 

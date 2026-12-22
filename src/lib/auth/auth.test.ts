@@ -177,14 +177,55 @@ describe("test numbers", () => {
     vi.stubEnv("TERMII_API_KEY", "");
     vi.stubEnv("SMS_TEST_NUMBERS", "+2348012345678");
     expect(textsOff()).toBe(true);
+    vi.stubEnv("RESEND_API_KEY", "");
+    vi.stubEnv("EMAIL_FROM", "");
     expect(await deliverCode("+2348012345678", "123456")).toEqual({
-      simulated: true,
+      went: "screen",
       showOnScreen: "123456",
     });
-    expect(await deliverCode("+2348112345678", "123456")).toEqual({ simulated: true });
+    expect(await deliverCode("+2348112345678", "123456")).toEqual({ went: "nowhere" });
     expect(await textOrderLink("+2348112345678", "https://x/o/8QK3")).toBe(false);
     vi.stubEnv("SMS_TEST_NUMBERS", "");
-    expect(await deliverCode("+2348012345678", "123456")).toEqual({ simulated: true });
+    expect(await deliverCode("+2348012345678", "123456")).toEqual({ went: "nowhere" });
+  });
+
+  it("emails the code while texts are off and Resend is on, never to a made-up address", async () => {
+    const { deliverCode, emailOff } = await import("./sms");
+    vi.stubEnv("SENDCHAMP_API_KEY", "");
+    vi.stubEnv("SMS_TEST_NUMBERS", "+23480*");
+    vi.stubEnv("RESEND_API_KEY", "re_test_key");
+    vi.stubEnv("EMAIL_FROM", "no-reply@mail.cyberxnetwork.com");
+    const calls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: { body: string }) => {
+        calls.push(init.body);
+        return new Response(JSON.stringify({ id: "em_1" }), { status: 200 });
+      }),
+    );
+    expect(emailOff()).toBe(false);
+    expect(await deliverCode("+2348012345678", "123456", { email: "a@b.ng" })).toEqual({
+      went: "screen",
+      showOnScreen: "123456",
+    });
+    expect(await deliverCode("+2349012345678", "654321", { email: "ayora@real.ng" })).toEqual({
+      went: "email",
+    });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toContain("654321");
+    expect(await deliverCode("+2349012345678", "654321", { email: "x@example.com" })).toEqual({
+      went: "nowhere",
+    });
+    expect(await deliverCode("+2349012345678", "654321", {})).toEqual({ went: "nowhere" });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("no", { status: 401 })),
+    );
+    expect(await deliverCode("+2349012345678", "111111", { email: "ayora@real.ng" })).toEqual({
+      went: "email",
+      failed: true,
+    });
+    vi.unstubAllGlobals();
   });
 
   it("texts a real code through the provider once one is set up, except to test numbers", async () => {
@@ -201,11 +242,11 @@ describe("test numbers", () => {
     );
     expect(textsOff()).toBe(false);
     expect(await deliverCode("+2348012345678", "123456")).toEqual({
-      simulated: true,
+      went: "screen",
       showOnScreen: "123456",
     });
     expect(calls).toHaveLength(0);
-    expect(await deliverCode("+2349012345678", "654321")).toEqual({ simulated: false });
+    expect(await deliverCode("+2349012345678", "654321")).toEqual({ went: "text" });
     expect(calls).toHaveLength(1);
     expect(calls[0]!.body).toContain("654321");
     expect(calls[0]!.body).toContain("2349012345678");
@@ -217,7 +258,7 @@ describe("test numbers", () => {
       vi.fn(async () => new Response("no", { status: 401 })),
     );
     expect(await deliverCode("+2349012345678", "111111")).toEqual({
-      simulated: false,
+      went: "text",
       failed: true,
     });
     vi.unstubAllGlobals();

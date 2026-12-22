@@ -110,6 +110,7 @@ export async function openOrder(previous: OpenState, form: FormData): Promise<Op
         masked,
         resendAt,
         ...(delivery.showOnScreen ? { testCode: delivery.showOnScreen } : {}),
+        ...(delivery.went === "nowhere" ? { notice: OPEN_NOTICES.noTexts } : {}),
         ...(delivery.failed ? { notice: OPEN_NOTICES.textFailed } : {}),
       };
     }
