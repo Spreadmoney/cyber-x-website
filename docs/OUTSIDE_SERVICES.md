@@ -22,7 +22,17 @@ X's own code, and where each stands.
 Not on the website at all: Connect with Google, email, identity checks,
 bills, USSD: those are the app's.
 
-## Turned on today (17 Dec): codes by email
+## 22 Dec: never on the screen while email carries the codes
+
+The app's rule since 17 Dec, now the website's too: while texts are off and
+Resend is on, a sign-in code goes to the account's verified email for
+everyone, test numbers included, and is never shown on the screen. An
+account with no email gets no code and the screen says to add one in the
+app (Profile) or sign in with a passkey. `SMS_TEST_NUMBERS` now matters only
+when texts are on (those numbers aren't texted; their code shows on the
+screen) and in pure test mode (neither texts nor email set up).
+
+## Turned on 17 Dec: codes by email
 
 Add the app's `RESEND_API_KEY` and `EMAIL_FROM` to the website's Vercel
 project and redeploy. Then anyone whose account has a verified email can

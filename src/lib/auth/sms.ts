@@ -31,13 +31,15 @@ import { readWho } from "./identity";
  * Vercel project turn the same providers on. The sending is the website's
  * own, because the app's sender reads its database as the server.
  *
- * Where a code goes, in order (the app's rule, 14 Dec 2026):
- *   1. a test number: shown on the screen, and nothing is sent;
- *   2. texts on (Sendchamp, Africa's Talking or Termii): by text;
- *   3. texts off, email on (Resend) and the account has a verified email:
- *      by email;
- *   4. otherwise: nowhere, and the screen says so. Texts are off until a
- *      provider is set up, so a stranger who knows an alias can't sign in.
+ * Where a code goes (the app's rule, 14 and 17 Dec 2026):
+ *   1. texts on (Sendchamp, Africa's Talking or Termii): by text, except a
+ *      test number, whose code shows on the screen;
+ *   2. texts off, email on (Resend): by email to the account's verified
+ *      email, and never on the screen, test number or not; an account with
+ *      no email gets none, and the screen says so;
+ *   3. neither set up (test mode): on the screen for a test number only,
+ *      so a stranger who knows an alias can't sign in; nowhere for anyone
+ *      else.
  */
 
 let warnedTexts = false;
@@ -141,8 +143,12 @@ const sendEmail = (settings: EmailConfig, to: string, message: EmailMessage, onc
   post("Email", emailRequest(settings, to, message, once), emailAnswer);
 
 export interface CodeDelivery {
-  /** Where the code went: by text, by email, or on the screen (a test number). */
-  went: "text" | "email" | "screen" | "nowhere";
+  /**
+   * Where the code went: by text, by email, on the screen (a test number
+   * while email doesn't carry codes), to no email (the account has none
+   * while email carries codes), or nowhere (test mode, not a test number).
+   */
+  went: "text" | "email" | "screen" | "no_email" | "nowhere";
   /** Only ever set when no real text or email was sent: the code, for the screen. */
   showOnScreen?: string;
   /** A real text or email was tried and the provider didn't take it. */
@@ -151,27 +157,29 @@ export interface CodeDelivery {
 
 /**
  * A code for this number. `email` is the account's verified email, when the
- * caller has one to offer (a sign-in past its password) and texts are off.
+ * caller has one to offer (a sign-in past its password).
  */
 export async function deliverCode(
   phone: string,
   code: string,
   options: { email?: string | null } = {},
 ): Promise<CodeDelivery> {
-  if (testNumber(phone)) return { went: "screen", showOnScreen: code };
   const byText = texts();
   if (byText) {
+    if (testNumber(phone)) return { went: "screen", showOnScreen: code };
     const sent = await sendText(byText, phone, codeMessage(code));
     return sent ? { went: "text" } : { went: "text", failed: true };
   }
   const byEmail = email();
-  const to = options.email?.trim() ?? "";
-  if (byEmail && to && !isTestAddress(to, byEmail.testAddresses)) {
+  if (byEmail) {
+    const to = options.email?.trim() ?? "";
+    if (!to || isTestAddress(to, byEmail.testAddresses)) return { went: "no_email" };
     // Named after the address and the code, so asking again can't send it twice.
     const once = `code-${createHash("sha256").update(`${to}:${code}`).digest("hex").slice(0, 40)}`;
     const sent = await sendEmail(byEmail, to, codeEmail(code), once);
     return sent ? { went: "email" } : { went: "email", failed: true };
   }
+  if (testNumber(phone)) return { went: "screen", showOnScreen: code };
   return { went: "nowhere" };
 }
 

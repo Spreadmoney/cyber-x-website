@@ -282,10 +282,17 @@ function CodeCard({
           Texts aren’t on yet, so your code went to the email address on your Cyber X account. Check
           that inbox, and its spam folder.
         </Note>
+      ) : code.went === "no_email" ? (
+        <Note tone="amber">
+          <span role="status">
+            Texts aren’t on yet, and there’s no email address on your Cyber X account, so no code
+            can reach you. Add an email in the app under Profile, or sign in with a passkey.
+          </span>
+        </Note>
       ) : code.testMode ? (
         <Note tone="blue">
-          Test mode: no text is sent yet, so a code shows here only for Cyber X test numbers, and by
-          email for accounts with a verified email. You can sign in with a passkey instead.
+          Test mode: no text or email is sent yet, so a code shows here only for Cyber X test
+          numbers. You can sign in with a passkey instead.
         </Note>
       ) : null}
       {resend.left > 0 ? (

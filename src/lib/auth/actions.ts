@@ -44,9 +44,9 @@ export type SignInState =
       number?: string | null;
       /** Test mode only, and only for test numbers: the code, shown on the screen. */
       testCode?: string;
-      /** Where the code went: by text, by email, on the screen, or nowhere (the screen says so). */
-      went?: "text" | "email" | "screen" | "nowhere";
-      /** True while no text is sent: the screen says so. */
+      /** Where the code went: by text, by email, on the screen, to no email, or nowhere (the screen says so). */
+      went?: "text" | "email" | "screen" | "no_email" | "nowhere";
+      /** True while neither texts nor email is set up: the screen says so. */
       testMode?: boolean;
       /** A real text or email was tried and didn't go: the screen says so. */
       textFailed?: boolean;
@@ -121,7 +121,7 @@ async function sendTheCode(secret: string, error?: string): Promise<SignInState>
     number: sent.shownPhone ? maskedNumber(sent.phone) : null,
     testCode: delivery.showOnScreen,
     went: delivery.went,
-    testMode: textsOff(),
+    testMode: textsOff() && emailOff(),
     ...(delivery.failed ? { textFailed: true } : {}),
     expiresInMs: (sent.expiresAt?.getTime() ?? now) - now,
     resendInMs: (sent.resendAt?.getTime() ?? now) - now,

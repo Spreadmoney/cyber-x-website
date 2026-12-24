@@ -208,13 +208,27 @@ describe("password, then a code", () => {
     expect(calls).toHaveLength(1);
     expect(calls[0]).toContain("ayora@cyberxnetwork.com");
     expect(calls[0]).toMatch(/\d{6}/);
-    // An account with no email: nowhere, as before, and nothing sent.
+    // A test number is no exception while email carries the codes.
+    vi.stubEnv("SMS_TEST_NUMBERS", "+2348012345678");
+    expect(await actions.signInWithCode("@ayora")).toMatchObject({
+      went: "email",
+      testCode: undefined,
+      testMode: false,
+    });
+    expect(calls).toHaveLength(2);
+    // An account with no email: no code anywhere, never on the screen, and the screen says so.
     mocked.codeEmail.mockResolvedValue(null);
-    expect(await actions.signInWithCode("@ayora")).toMatchObject({ went: "nowhere" });
-    expect(calls).toHaveLength(1);
-    // The door not there yet (the app's migration not applied): nowhere, not a failed page.
+    expect(await actions.signInWithCode("@ayora")).toMatchObject({
+      went: "no_email",
+      testCode: undefined,
+    });
+    expect(calls).toHaveLength(2);
+    // The door not there yet (the app's migration not applied): no email, not a failed page.
     mocked.codeEmail.mockRejectedValue(new Error("function web.signin_code_email does not exist"));
-    expect(await actions.signInWithCode("@ayora")).toMatchObject({ step: "code", went: "nowhere" });
+    expect(await actions.signInWithCode("@ayora")).toMatchObject({
+      step: "code",
+      went: "no_email",
+    });
     vi.unstubAllGlobals();
   });
 

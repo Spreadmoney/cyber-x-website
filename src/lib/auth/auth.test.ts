@@ -189,7 +189,7 @@ describe("test numbers", () => {
     expect(await deliverCode("+2348012345678", "123456")).toEqual({ went: "nowhere" });
   });
 
-  it("emails the code while texts are off and Resend is on, never to a made-up address", async () => {
+  it("emails the code while texts are off and Resend is on: never on the screen, test number or not", async () => {
     const { deliverCode, emailOff } = await import("./sms");
     vi.stubEnv("SENDCHAMP_API_KEY", "");
     vi.stubEnv("SMS_TEST_NUMBERS", "+23480*");
@@ -204,19 +204,19 @@ describe("test numbers", () => {
       }),
     );
     expect(emailOff()).toBe(false);
-    expect(await deliverCode("+2348012345678", "123456", { email: "a@b.ng" })).toEqual({
-      went: "screen",
-      showOnScreen: "123456",
-    });
-    expect(await deliverCode("+2349012345678", "654321", { email: "ayora@real.ng" })).toEqual({
+    // A test number too: the code goes to the account's email, not the screen.
+    expect(await deliverCode("+2348012345678", "123456", { email: "ayora@real.ng" })).toEqual({
       went: "email",
     });
     expect(calls).toHaveLength(1);
-    expect(calls[0]).toContain("654321");
+    expect(calls[0]).toContain("123456");
+    expect(calls[0]).not.toContain("+2348012345678");
+    // No email on the account, or a made-up one: no code anywhere, never on the screen.
+    expect(await deliverCode("+2348012345678", "654321", {})).toEqual({ went: "no_email" });
     expect(await deliverCode("+2349012345678", "654321", { email: "x@example.com" })).toEqual({
-      went: "nowhere",
+      went: "no_email",
     });
-    expect(await deliverCode("+2349012345678", "654321", {})).toEqual({ went: "nowhere" });
+    expect(calls).toHaveLength(1);
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => new Response("no", { status: 401 })),

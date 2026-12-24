@@ -113,6 +113,35 @@ describe("the sign-in card (W2.1)", () => {
     expect(screen.getByText(/a code shows here only for Cyber X test numbers/)).toBeInTheDocument();
   });
 
+  it("says where the code went while email carries it: the inbox, or no email on the account", async () => {
+    actions.signInWithCode.mockResolvedValue({ ...codeState, testCode: undefined, went: "email" });
+    const { unmount } = render(flow);
+    fireEvent.change(screen.getByLabelText("Cyber X ID, alias or phone number"), {
+      target: { value: "@ayora" },
+    });
+    await act(async () =>
+      fireEvent.click(screen.getByRole("button", { name: /^Get a code by text/ })),
+    );
+    expect(screen.getByText(/We emailed a 6-digit code/)).toBeInTheDocument();
+    expect(screen.getByText(/Check that inbox/)).toBeInTheDocument();
+    unmount();
+    actions.signInWithCode.mockResolvedValue({
+      ...codeState,
+      testCode: undefined,
+      went: "no_email",
+    });
+    render(flow);
+    fireEvent.change(screen.getByLabelText("Cyber X ID, alias or phone number"), {
+      target: { value: "@ayora" },
+    });
+    await act(async () =>
+      fireEvent.click(screen.getByRole("button", { name: /^Get a code by text/ })),
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(
+      /no email address on your Cyber X account/,
+    );
+  });
+
   it("resends a code, and goes back to the other ways", async () => {
     actions.signInWithCode.mockResolvedValue({ ...codeState, number: null, testCode: undefined });
     actions.resendSignInCode.mockResolvedValue({ step: "code", resendInMs: 30_000 });
